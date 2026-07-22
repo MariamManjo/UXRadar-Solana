@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "check:attester": "node scripts/check-attester.mjs",
     "postinstall": "playwright install chromium"
   },
   "dependencies": {
