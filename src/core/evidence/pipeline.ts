@@ -3,6 +3,7 @@ import { classifyPage } from "@/features/goals/page-classifier";
 import { shouldShowByDefault } from "@/core/confidence/levels";
 import { enrichFindingsNarrative } from "@/core/narrative/enrich";
 import { createRuleContext, runEvidenceRules } from "@/core/rules";
+import { buildAttestationPayload, hashAttestationPayload } from "@/features/attestation/hash-report";
 import type { EvidenceReport, Finding, PipelineTimelineEvent } from "./types";
 
 function captureTimestamp(
@@ -103,11 +104,31 @@ export function buildEvidenceReport(scan: WebsiteScan): EvidenceReport {
 
   const { findings, hypotheses } = partitionFindings(allFindings);
 
+  const reportId = `report-${scan.id}`;
+  const attestationPayload = buildAttestationPayload({
+    url: scan.url,
+    hostname: scan.hostname,
+    scanId: scan.id,
+    reportId,
+    generatedAt: scan.completedAt,
+    findings,
+    hypotheses,
+  });
+  const reportHash = hashAttestationPayload(attestationPayload);
+
   return {
-    id: `report-${scan.id}`,
+    id: reportId,
     scanId: scan.id,
     hostname: scan.hostname,
     generatedAt: scan.completedAt,
+    reportHash,
+    pageFocus: {
+      pageType: classification.pageType,
+      confidence: classification.confidence,
+      recommendedGoals: classification.recommendedGoals
+        .filter((item) => item.recommended)
+        .map((item) => ({ id: item.goal.id, label: item.goal.label })),
+    },
     findings,
     hypotheses,
     timeline: buildTimeline(scan),

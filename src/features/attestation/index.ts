@@ -19,6 +19,8 @@ export {
 export { encodeAttestationMemo, parseAttestationMemo } from "./memo";
 
 export {
+  AttestationByScanIdSchema,
   AttestationRequestSchema,
+  AttestBodySchema,
   VerifyRequestSchema,
 } from "./schemas";

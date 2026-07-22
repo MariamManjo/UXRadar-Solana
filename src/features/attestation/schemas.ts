@@ -9,6 +9,12 @@ const FindingDigestSchema = z.object({
   hypothesisOnly: z.boolean(),
 });
 
+/** Preferred: attest the server-stored digest from a completed scan. */
+export const AttestationByScanIdSchema = z.object({
+  scanId: z.string().min(1),
+});
+
+/** Legacy/test path: client-supplied digests (still hashed server-side). */
 export const AttestationRequestSchema = z.object({
   url: z.string().url(),
   hostname: z.string().min(1),
@@ -18,6 +24,11 @@ export const AttestationRequestSchema = z.object({
   findings: z.array(FindingDigestSchema),
   hypotheses: z.array(FindingDigestSchema).optional(),
 });
+
+export const AttestBodySchema = z.union([
+  AttestationRequestSchema,
+  AttestationByScanIdSchema,
+]);
 
 export const VerifyRequestSchema = z.object({
   signature: z.string().min(32),

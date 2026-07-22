@@ -121,4 +121,11 @@ describe("buildEvidenceReport", () => {
     expect(report.timeline[0]?.label).toBe("Page opened");
     expect(report.timeline.at(-1)?.label).toBe("Report generated");
   });
+
+  it("includes a server-side report hash and page focus", () => {
+    const report = buildEvidenceReport(mockScan());
+    expect(report.reportHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(report.pageFocus.pageType).toBeTruthy();
+    expect(Array.isArray(report.pageFocus.recommendedGoals)).toBe(true);
+  });
 });

@@ -57,11 +57,20 @@ export type {
 
 export { FINDING_CATEGORIES } from "./schema";
 
+export interface ReportPageFocus {
+  pageType: string;
+  confidence: number;
+  recommendedGoals: Array<{ id: string; label: string }>;
+}
+
 export interface EvidenceReport {
   id: string;
   scanId: string;
   hostname: string;
   generatedAt: string;
+  /** SHA-256 of the canonical attestation payload (computed server-side). */
+  reportHash: string;
+  pageFocus: ReportPageFocus;
   findings: import("./schema").Finding[];
   hypotheses: import("./schema").Finding[];
   timeline: PipelineTimelineEvent[];

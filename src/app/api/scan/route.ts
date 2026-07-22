@@ -1,6 +1,12 @@
 import { buildEvidenceReport } from "@/core/evidence/pipeline";
+import {
+  buildAttestationPayload,
+  hashAttestationPayload,
+} from "@/features/attestation/hash-report";
+import { rememberAttestationDigest } from "@/features/attestation/report-store";
 import { runPlaywrightScan } from "@/features/scanner/services/playwright-scanner";
 import { validateScanRequest } from "@/features/scanner/services/validate-scan-request";
+import type { WebsiteScan } from "@/features/scanner/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -21,7 +27,7 @@ function logScanRoute(
   event: string,
   payload: Record<string, unknown>,
 ): void {
-  console.error(`[api/scan] ${event}`, JSON.stringify(payload, null, 2));
+  console.error(`[api/scan] ${event}`, JSON.stringify(payload));
 }
 
 function failureResponse(
@@ -30,6 +36,14 @@ function failureResponse(
 ): Response {
   logScanRoute("response", { status, ...body });
   return Response.json(body, { status });
+}
+
+/** Drop heavy HTML from the client payload; report already used it server-side. */
+function toClientScan(scan: WebsiteScan): WebsiteScan {
+  return {
+    ...scan,
+    html: "",
+  };
 }
 
 export async function POST(request: Request) {
@@ -42,9 +56,7 @@ export async function POST(request: Request) {
       error instanceof Error ? error.message : "Invalid JSON body";
 
     logScanRoute("request_body_parse_failed", {
-      requestBody: null,
       error: parseError,
-      stack: error instanceof Error ? error.stack : undefined,
     });
 
     return failureResponse(
@@ -52,23 +64,13 @@ export async function POST(request: Request) {
         success: false,
         stage: "request_body",
         error: "Request body must be valid JSON.",
-        details: {
-          parseError,
-          stack: error instanceof Error ? error.stack : undefined,
-        },
+        details: { parseError },
       },
       400,
     );
   }
 
-  logScanRoute("request_received", { requestBody });
-
   const validation = validateScanRequest(requestBody);
-
-  logScanRoute("validation_result", {
-    requestBody,
-    validation,
-  });
 
   if (!validation.ok) {
     return failureResponse(
@@ -82,22 +84,14 @@ export async function POST(request: Request) {
     );
   }
 
-  logScanRoute("validation_passed", {
-    requestBody: validation.requestBody,
-    parsedUrl: validation.normalizedUrl,
-    validation: validation.validation,
-  });
-
   let scan;
 
   try {
     scan = await runPlaywrightScan(validation.normalizedUrl);
   } catch (error) {
     logScanRoute("playwright_scan_threw", {
-      requestBody: validation.requestBody,
       parsedUrl: validation.normalizedUrl,
       error: error instanceof Error ? error.message : error,
-      stack: error instanceof Error ? error.stack : undefined,
     });
 
     return failureResponse(
@@ -110,10 +104,6 @@ export async function POST(request: Request) {
             : "Playwright scan threw an unexpected error.",
         details: {
           parsedUrl: validation.normalizedUrl,
-          exception:
-            error instanceof Error
-              ? { name: error.name, message: error.message, stack: error.stack }
-              : error,
         },
       },
       500,
@@ -122,12 +112,8 @@ export async function POST(request: Request) {
 
   if (scan.status === "failed") {
     logScanRoute("playwright_scan_failed", {
-      requestBody: validation.requestBody,
       parsedUrl: validation.normalizedUrl,
-      validation: validation.validation,
       failureReason: scan.failureReason,
-      scanErrors: scan.errors,
-      failureStack: scan.failureStack,
       captureCount: scan.captures.length,
     });
 
@@ -140,9 +126,7 @@ export async function POST(request: Request) {
           parsedUrl: validation.normalizedUrl,
           failureReason: scan.failureReason,
           scanErrors: scan.errors,
-          stack: scan.failureStack,
           captureCount: scan.captures.length,
-          accessibilityScan: scan.accessibilityScan,
         },
       },
       422,
@@ -151,15 +135,32 @@ export async function POST(request: Request) {
 
   try {
     const report = buildEvidenceReport(scan);
+    const attestationPayload = buildAttestationPayload({
+      url: scan.url,
+      hostname: scan.hostname,
+      scanId: scan.id,
+      reportId: report.id,
+      generatedAt: report.generatedAt,
+      findings: report.findings,
+      hypotheses: report.hypotheses,
+    });
+    const reportHash = hashAttestationPayload(attestationPayload);
 
-    return Response.json({ success: true, scan, report });
+    rememberAttestationDigest({
+      scanId: scan.id,
+      payload: attestationPayload,
+      reportHash,
+    });
+
+    return Response.json({
+      success: true,
+      scan: toClientScan(scan),
+      report: { ...report, reportHash },
+    });
   } catch (error) {
     logScanRoute("report_build_failed", {
-      requestBody: validation.requestBody,
-      parsedUrl: validation.normalizedUrl,
       scanId: scan.id,
       error: error instanceof Error ? error.message : error,
-      stack: error instanceof Error ? error.stack : undefined,
     });
 
     return failureResponse(
@@ -172,10 +173,6 @@ export async function POST(request: Request) {
             : "Evidence report build failed.",
         details: {
           scanId: scan.id,
-          exception:
-            error instanceof Error
-              ? { name: error.name, message: error.message, stack: error.stack }
-              : error,
         },
       },
       500,
