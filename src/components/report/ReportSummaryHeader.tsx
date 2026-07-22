@@ -23,12 +23,14 @@ export function ReportSummaryHeader({ scan, report }: ReportSummaryHeaderProps) 
   ).length;
 
   return (
-    <header className="border-b border-border pb-3">
-      <p className="text-[11px] text-fg-dim">{scan.hostname}</p>
-      <h2 className="mt-0.5 text-lg font-semibold tracking-tight text-fg sm:text-xl">
+    <header className="border-b border-border pb-5">
+      <p className="text-[11px] uppercase tracking-[0.12em] text-fg-dim">
+        {scan.hostname}
+      </p>
+      <h2 className="mt-1 text-xl font-semibold tracking-tight text-fg sm:text-2xl">
         UX report
       </h2>
-      <p className="mt-1.5 text-[12px] text-fg-dim">
+      <p className="mt-2 text-[13px] text-fg-dim">
         {totalFindings} finding{totalFindings !== 1 ? "s" : ""}
         {highCount > 0 ? ` · ${highCount} high priority` : ""}
         {" · "}
@@ -36,9 +38,9 @@ export function ReportSummaryHeader({ scan, report }: ReportSummaryHeaderProps) 
       </p>
       <a
         href="#solana-attestation"
-        className="mt-2 inline-block text-[12px] text-accent underline-offset-2 hover:underline"
+        className="mt-3 inline-block text-[12px] text-fg-dim underline-offset-2 hover:text-accent hover:underline"
       >
-        Attest on Solana ↓
+        Optional: verify on Solana ↓
       </a>
     </header>
   );

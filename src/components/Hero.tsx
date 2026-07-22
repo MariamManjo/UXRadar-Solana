@@ -19,7 +19,7 @@ export function Hero({
     <section className="flex min-h-[72vh] flex-col justify-center px-5 pt-28 pb-24 lg:px-8">
       <div className="mx-auto w-full max-w-3xl">
         <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-accent">
-          UXRadar · Evidence-based UX audits
+          UXRadar · UX insights backed by evidence
         </p>
         <h1 className="mt-3 text-[2.25rem] font-semibold leading-[1.1] tracking-[-0.03em] text-fg sm:text-[3rem]">
           Detect conversion killers in under 60 seconds.

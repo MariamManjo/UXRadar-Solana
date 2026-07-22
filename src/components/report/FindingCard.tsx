@@ -14,10 +14,10 @@ import { EvidenceViewer } from "@/components/evidence/EvidenceViewer";
 import { ScreenshotLightbox } from "@/features/scanner/components/ScreenshotLightbox";
 
 const SEVERITY_STYLES: Record<Finding["severity"], string> = {
-  critical: "bg-red-500/15 text-red-400",
-  high: "bg-orange-500/15 text-orange-400",
-  medium: "bg-amber-500/15 text-amber-400",
-  low: "bg-surface text-fg-dim",
+  critical: "bg-red-500/20 text-red-300 ring-1 ring-red-500/30",
+  high: "bg-orange-500/20 text-orange-300 ring-1 ring-orange-500/30",
+  medium: "bg-amber-500/15 text-amber-200 ring-1 ring-amber-500/25",
+  low: "bg-zinc-500/15 text-zinc-300 ring-1 ring-zinc-500/20",
 };
 
 type FindingCardProps = {
@@ -37,12 +37,12 @@ function ScanRow({
   emphasis?: boolean;
 }) {
   return (
-    <div className="grid grid-cols-[4.25rem_minmax(0,1fr)] items-baseline gap-x-3 gap-y-0">
-      <dt className="text-[10px] font-medium uppercase tracking-wide text-fg-dim">
-        {label}
-      </dt>
+    <div className="grid grid-cols-1 gap-1 sm:grid-cols-[6.5rem_minmax(0,1fr)] sm:items-baseline sm:gap-x-4">
+      <dt className="text-[11px] font-medium text-fg-dim">{label}</dt>
       <dd
-        className={`text-[12px] leading-snug ${emphasis ? "text-fg" : "text-fg-dim"}`}
+        className={`text-[13px] leading-relaxed ${
+          emphasis ? "text-fg" : "text-fg-dim"
+        }`}
       >
         {children}
       </dd>
@@ -81,10 +81,13 @@ export function FindingCard({
     setLightboxIndex(captureIndex);
   };
 
+  const severityLabel =
+    finding.severity === "critical" ? "high" : finding.severity;
+
   return (
-    <article className="overflow-hidden rounded-sm border border-border">
+    <article className="overflow-hidden rounded-lg border border-border/80 bg-surface/20">
       {primaryEvidence && (
-        <div className="border-b border-border bg-surface/30 p-2 sm:p-3">
+        <div className="border-b border-border/80 bg-surface-2/40 p-3 sm:p-4">
           <EvidenceViewer
             evidence={primaryEvidence}
             developerMode={false}
@@ -98,53 +101,53 @@ export function FindingCard({
             }
             compact
             hideHeader
-            frameHeight={260}
+            frameHeight={200}
           />
         </div>
       )}
 
-      <div className="space-y-2.5 px-3 py-3 sm:px-4">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <span
-            className={`rounded px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide ${SEVERITY_STYLES[finding.severity]}`}
-          >
-            {finding.severity}
-          </span>
-          <h4 className="text-[14px] font-medium leading-snug text-fg">
+      <div className="space-y-4 px-4 py-4 sm:px-5 sm:py-5">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${SEVERITY_STYLES[finding.severity]}`}
+            >
+              {severityLabel}
+            </span>
+            <span className="text-[11px] text-fg-dim">
+              {formatFindingViewport(finding)}
+            </span>
+          </div>
+          <h4 className="text-[15px] font-medium leading-snug tracking-tight text-fg">
             {finding.title}
           </h4>
-          <span className="text-[10px] text-fg-dim">
-            {formatFindingViewport(finding)}
-          </span>
         </div>
 
-        <dl className="space-y-1.5">
-          <ScanRow label="Problem">
-            {buildFindingSummaryLine(finding)}
-          </ScanRow>
-          <ScanRow label="Impact">
+        <dl className="space-y-3">
+          <ScanRow label="Issue">{buildFindingSummaryLine(finding)}</ScanRow>
+          <ScanRow label="Why it matters">
             {buildFindingImpactLine(finding)}
           </ScanRow>
-          <ScanRow label="Fix" emphasis>
+          <ScanRow label="Recommendation" emphasis>
             {buildFindingFixLine(finding)}
           </ScanRow>
         </dl>
 
-        <details className="border-t border-border pt-2">
-          <summary className="cursor-pointer text-[11px] font-medium text-fg-dim">
-            Developer fix
+        <details className="border-t border-border/80 pt-3">
+          <summary className="cursor-pointer text-[12px] font-medium text-fg-dim">
+            Developer Fix
           </summary>
-          <p className="mt-1.5 font-mono text-[11px] leading-snug text-fg">
+          <p className="mt-2 font-mono text-[12px] leading-relaxed text-fg">
             {finding.developerFix}
           </p>
         </details>
 
         {(primaryEvidence?.ruleReference || primaryEvidence?.source) && (
-          <details className="border-t border-border pt-2">
-            <summary className="cursor-pointer text-[11px] font-medium text-fg-dim">
+          <details className="border-t border-border/80 pt-3">
+            <summary className="cursor-pointer text-[12px] font-medium text-fg-dim">
               Standard
             </summary>
-            <div className="mt-1.5 text-[12px]">
+            <div className="mt-2 text-[12px]">
               {primaryEvidence.ruleReference ? (
                 <a
                   href={primaryEvidence.ruleReference.url}
@@ -165,7 +168,7 @@ export function FindingCard({
         )}
 
         {developerMode && primaryEvidence && (
-          <div className="border-t border-border pt-2">
+          <div className="border-t border-border/80 pt-3">
             <EvidenceViewer
               evidence={primaryEvidence}
               developerMode={developerMode}
@@ -182,8 +185,8 @@ export function FindingCard({
         )}
 
         {developerMode && visualEvidence.length > 1 && (
-          <div className="space-y-2 border-t border-border pt-2">
-            <p className="text-[10px] text-fg-dim">Additional evidence</p>
+          <div className="space-y-2 border-t border-border/80 pt-3">
+            <p className="text-[11px] text-fg-dim">Additional evidence</p>
             {visualEvidence.slice(1).map((item) => {
               const itemCapture = captures.find(
                 (c) => c.viewport === item.viewport,
@@ -201,7 +204,7 @@ export function FindingCard({
                   imageWidth={itemImageSize?.width}
                   imageHeight={itemImageSize?.height}
                   compact
-                  frameHeight={180}
+                  frameHeight={160}
                 />
               );
             })}
@@ -209,7 +212,7 @@ export function FindingCard({
         )}
 
         {developerMode && finding.limitations && (
-          <p className="border-t border-border pt-2 text-[10px] leading-snug text-fg-dim">
+          <p className="border-t border-border/80 pt-3 text-[11px] leading-relaxed text-fg-dim">
             {finding.limitations}
           </p>
         )}

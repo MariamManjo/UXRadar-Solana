@@ -20,12 +20,14 @@ export function BoundingBoxOverlay({
 
   return (
     <div
-      className="pointer-events-none absolute border-2 border-highlight-border bg-highlight animate-highlight"
+      className="pointer-events-none absolute border-[3px] border-highlight-border bg-highlight/30 animate-highlight"
       style={{
         left: `${box.x * scaleX}%`,
         top: `${box.y * scaleY}%`,
         width: `${box.width * scaleX}%`,
         height: `${box.height * scaleY}%`,
+        boxShadow:
+          "0 0 0 1px rgba(94, 234, 212, 0.55), 0 0 18px rgba(94, 234, 212, 0.25)",
       }}
       aria-hidden
     >

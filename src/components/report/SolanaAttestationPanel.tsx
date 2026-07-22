@@ -148,7 +148,7 @@ export function SolanaAttestationPanel({
     <section
       id="solana-attestation"
       aria-labelledby="solana-attestation-heading"
-      className="scroll-mt-24 rounded-lg border border-border bg-surface-2/60 px-4 py-4"
+      className="scroll-mt-24 rounded-lg border border-border/80 bg-surface/40 px-4 py-5 sm:px-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">

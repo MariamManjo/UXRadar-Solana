@@ -30,8 +30,8 @@ export function EvidenceReportPanel({ scan, report }: EvidenceReportPanelProps) 
   );
 
   return (
-    <section className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+    <section className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div>
           <h3 className="text-[15px] font-medium text-fg">Findings</h3>
           <p className="mt-1 text-[12px] text-fg-dim">
@@ -50,7 +50,7 @@ export function EvidenceReportPanel({ scan, report }: EvidenceReportPanelProps) 
         developerMode={developerMode}
       />
 
-      <div className="space-y-3">
+      <div className="space-y-5">
         {report.findings.length === 0 && report.hypotheses.length === 0 && (
           <p className="text-[13px] text-fg-dim">
             No issues detected with sufficient evidence.
@@ -68,8 +68,8 @@ export function EvidenceReportPanel({ scan, report }: EvidenceReportPanelProps) 
         ))}
 
         {report.hypotheses.length > 0 && (
-          <div className="space-y-3 border-t border-border pt-4">
-            <p className="text-[11px] text-fg-dim">
+          <div className="space-y-5 border-t border-border pt-6">
+            <p className="text-[12px] text-fg-dim">
               Hypotheses requiring validation
             </p>
             {report.hypotheses.map((finding, index) => (

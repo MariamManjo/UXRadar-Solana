@@ -164,14 +164,14 @@ function HighlightedRegion({
       </div>
 
       <div
-        className="pointer-events-none absolute animate-highlight border-2 border-highlight-border bg-highlight"
+        className="pointer-events-none absolute animate-highlight border-[3px] border-highlight-border bg-highlight/35"
         style={{
           left: layout.highlightLeft,
           top: layout.highlightTop,
           width: layout.highlightWidth,
           height: layout.highlightHeight,
           boxShadow:
-            "0 0 0 2px rgba(94, 234, 212, 0.35), 0 0 0 9999px rgba(0, 0, 0, 0.72)",
+            "0 0 0 2px rgba(94, 234, 212, 0.55), 0 0 20px rgba(94, 234, 212, 0.28), 0 0 0 9999px rgba(0, 0, 0, 0.78)",
         }}
         aria-hidden
       />

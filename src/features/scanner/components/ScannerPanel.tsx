@@ -31,10 +31,10 @@ export function ScannerPanel({ url, active, onComplete }: ScannerPanelProps) {
   if (!active && !scan) return null;
 
   return (
-    <section className="border-t border-border px-5 py-16 lg:px-10">
+    <section className="border-t border-border px-5 py-16 sm:py-20 lg:px-10">
       <div className="mx-auto max-w-[1280px] min-w-0 overflow-x-hidden">
         {isScanning && (
-          <div className="mb-12 animate-fade-in">
+          <div className="mb-14 animate-fade-in">
             <ScanTimeline url={url} />
           </div>
         )}

@@ -15,24 +15,20 @@ type ScreenshotGalleryProps = {
   hostname: string;
 };
 
-/** Fixed screenshot area inside compact cards. */
-const COMPACT_FRAME_HEIGHT = 520;
-const TABLET_IMAGE_MAX_WIDTH = 760;
-const MOBILE_IMAGE_MAX_WIDTH = 390;
+/** Compact preview heights (~45% of prior 520px compact frame). */
+const PREVIEW_HEIGHT = 280;
 
-type DesktopViewportCardProps = {
+type ViewportPreviewCardProps = {
   capture: ViewportCapture;
   hostname: string;
-  onInspect: (trigger: HTMLElement) => void;
-  className?: string;
+  onExpand: (trigger: HTMLElement) => void;
 };
 
-function DesktopViewportCard({
+function ViewportPreviewCard({
   capture,
   hostname,
-  onInspect,
-  className = "",
-}: DesktopViewportCardProps) {
+  onExpand,
+}: ViewportPreviewCardProps) {
   const label = VIEWPORT_LABELS[capture.viewport];
   const { width: vpWidth, height: foldHeight } = getViewportFoldDimensions(
     capture.viewport,
@@ -41,8 +37,8 @@ function DesktopViewportCard({
     getImageDimensions(capture);
 
   return (
-    <article className={`flex min-w-0 flex-col ${className}`}>
-      <div className="mb-4">
+    <article className="flex min-w-0 flex-col rounded-lg border border-border/80 bg-surface/30 p-3">
+      <div className="mb-3">
         <h3 className="text-[12px] font-medium text-fg">{label}</h3>
         <p className="font-mono text-[10px] text-fg-dim">
           {vpWidth} × {foldHeight}
@@ -50,87 +46,41 @@ function DesktopViewportCard({
       </div>
 
       <div
-        className="viewport-preview-scroll w-full min-w-0 overflow-x-hidden overflow-y-auto rounded-sm border border-border bg-bg"
-        style={{ aspectRatio: `${vpWidth} / ${foldHeight}` }}
+        className="relative w-full overflow-hidden rounded-md border border-border bg-bg"
+        style={{
+          height: PREVIEW_HEIGHT,
+          aspectRatio: `${vpWidth} / ${foldHeight}`,
+          maxHeight: PREVIEW_HEIGHT,
+        }}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={capture.screenshot}
-          alt={`${label} screenshot of ${hostname}`}
-          className="block h-auto w-full"
+          alt={`${label} preview of ${hostname}`}
+          className="h-full w-full object-cover object-top"
           width={imageWidth}
           height={imageHeight}
           draggable={false}
         />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-bg/90 to-transparent" />
       </div>
 
-      <button
-        type="button"
-        onClick={(event) => onInspect(event.currentTarget)}
-        className="mt-3 inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded border border-border px-3 text-[12px] font-medium text-fg transition-colors hover:border-accent hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
-      >
-        Inspect full page
-      </button>
-    </article>
-  );
-}
-
-type CompactViewportCardProps = {
-  capture: ViewportCapture;
-  hostname: string;
-  onInspect: (trigger: HTMLElement) => void;
-};
-
-function CompactViewportCard({
-  capture,
-  hostname,
-  onInspect,
-}: CompactViewportCardProps) {
-  const label = VIEWPORT_LABELS[capture.viewport];
-  const { width: vpWidth, height: foldHeight } = getViewportFoldDimensions(
-    capture.viewport,
-  );
-  const { width: imageWidth, height: imageHeight } =
-    getImageDimensions(capture);
-  const isMobile = capture.viewport === "mobile";
-  const imageMaxWidth = isMobile
-    ? MOBILE_IMAGE_MAX_WIDTH
-    : TABLET_IMAGE_MAX_WIDTH;
-
-  return (
-    <article className="flex h-full min-w-0 flex-col">
-      <div className="mb-4 shrink-0">
-        <h3 className="text-[12px] font-medium text-fg">{label}</h3>
-        <p className="font-mono text-[10px] text-fg-dim">
-          {vpWidth} × {foldHeight}
-        </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={(event) => onExpand(event.currentTarget)}
+          className="rounded-md border border-border px-3 py-1.5 text-[12px] font-medium text-fg transition-colors hover:border-accent hover:text-accent"
+        >
+          Expand
+        </button>
+        <button
+          type="button"
+          onClick={(event) => onExpand(event.currentTarget)}
+          className="rounded-md px-3 py-1.5 text-[12px] font-medium text-fg-dim transition-colors hover:text-accent"
+        >
+          View full page
+        </button>
       </div>
-
-      <div
-        className="viewport-preview-scroll flex shrink-0 items-start justify-center overflow-x-hidden overflow-y-auto rounded-sm border border-border bg-bg"
-        style={{ height: COMPACT_FRAME_HEIGHT }}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={capture.screenshot}
-          alt={`${label} screenshot of ${hostname}`}
-          className="block h-auto w-full"
-          style={{ maxWidth: imageMaxWidth }}
-          width={imageWidth}
-          height={imageHeight}
-          draggable={false}
-        />
-      </div>
-
-      <div className="min-h-3 flex-1 max-sm:hidden" aria-hidden />
-
-      <button
-        type="button"
-        onClick={(event) => onInspect(event.currentTarget)}
-        className="mt-3 inline-flex min-h-11 w-full shrink-0 items-center justify-center rounded border border-border px-3 text-[12px] font-medium text-fg transition-colors hover:border-accent hover:text-accent focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent sm:mt-0"
-      >
-        Inspect full page
-      </button>
     </article>
   );
 }
@@ -143,18 +93,6 @@ export function ScreenshotGallery({
   const returnFocusRef = useRef<HTMLElement | null>(null);
 
   const orderedCaptures = orderCaptures(captures);
-  const desktopCapture = orderedCaptures.find(
-    (item) => item.viewport === "desktop",
-  );
-  const tabletCapture = orderedCaptures.find(
-    (item) => item.viewport === "tablet",
-  );
-  const mobileCapture = orderedCaptures.find(
-    (item) => item.viewport === "mobile",
-  );
-  const compactCaptures = [tabletCapture, mobileCapture].filter(
-    (item): item is ViewportCapture => item !== undefined,
-  );
 
   if (orderedCaptures.length === 0) return null;
 
@@ -167,40 +105,23 @@ export function ScreenshotGallery({
   };
 
   return (
-    <div className="w-full min-w-0 space-y-3">
+    <section className="w-full min-w-0 space-y-4">
       <div>
-        <h3 className="text-[13px] font-medium text-fg">Viewport comparison</h3>
-        <p className="mt-0.5 text-[11px] text-fg-dim">{hostname}</p>
+        <h3 className="text-[15px] font-medium text-fg">Viewport previews</h3>
+        <p className="mt-1 text-[12px] text-fg-dim">
+          Compact captures of {hostname}. Expand to inspect the full page.
+        </p>
       </div>
 
-      <div className="grid w-full min-w-0 grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] xl:items-start">
-        {desktopCapture && (
-          <DesktopViewportCard
-            capture={desktopCapture}
+      <div className="grid w-full min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
+        {orderedCaptures.map((capture) => (
+          <ViewportPreviewCard
+            key={capture.viewport}
+            capture={capture}
             hostname={hostname}
-            onInspect={(trigger) => openLightbox("desktop", trigger)}
-            className="min-w-0 md:col-span-2 xl:col-span-1"
+            onExpand={(trigger) => openLightbox(capture.viewport, trigger)}
           />
-        )}
-
-        {compactCaptures.length > 0 && (
-          <div className="grid min-w-0 grid-cols-1 items-stretch gap-3 sm:grid-cols-2 sm:items-stretch md:col-span-2 xl:col-span-1">
-            {compactCaptures.map((capture) => (
-              <div
-                key={capture.viewport}
-                className="flex min-h-0 min-w-0 flex-col sm:h-[620px]"
-              >
-                <CompactViewportCard
-                  capture={capture}
-                  hostname={hostname}
-                  onInspect={(trigger) =>
-                    openLightbox(capture.viewport, trigger)
-                  }
-                />
-              </div>
-            ))}
-          </div>
-        )}
+        ))}
       </div>
 
       {lightboxIndex !== null && (
@@ -212,6 +133,6 @@ export function ScreenshotGallery({
           onClose={() => setLightboxIndex(null)}
         />
       )}
-    </div>
+    </section>
   );
 }
