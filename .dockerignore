@@ -1,0 +1,17 @@
+node_modules
+.next
+.git
+.gitignore
+*.md
+.env
+.env.*
+!.env.example
+coverage
+test-results
+playwright-report
+.DS_Store
+tsconfig.tsbuildinfo
+*.log
+.cursor
+.vscode
+agent-transcripts
