@@ -1,0 +1,76 @@
+"use client";
+
+import { useState } from "react";
+import type { EvidenceReport } from "@/core/evidence/types";
+import type { WebsiteScan } from "@/features/scanner/types";
+import { DeveloperModeToggle } from "@/components/report/DeveloperModeToggle";
+import { FindingCard } from "@/components/report/FindingCard";
+import { ScanStatusSummary } from "@/components/report/ScanStatusSummary";
+
+type EvidenceReportPanelProps = {
+  scan: WebsiteScan;
+  report: EvidenceReport;
+};
+
+export function EvidenceReportPanel({ scan, report }: EvidenceReportPanelProps) {
+  const [developerMode, setDeveloperMode] = useState(false);
+  const totalFindings = report.findings.length + report.hypotheses.length;
+
+  return (
+    <section className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
+        <div>
+          <h3 className="text-[15px] font-medium text-fg">Findings</h3>
+          <p className="mt-1 text-[12px] text-fg-dim">
+            {totalFindings} issue{totalFindings !== 1 ? "s" : ""} with evidence
+          </p>
+        </div>
+        <DeveloperModeToggle
+          enabled={developerMode}
+          onChange={setDeveloperMode}
+        />
+      </div>
+
+      <ScanStatusSummary
+        scan={scan}
+        report={report}
+        developerMode={developerMode}
+      />
+
+      <div className="space-y-3">
+        {report.findings.length === 0 && report.hypotheses.length === 0 && (
+          <p className="text-[13px] text-fg-dim">
+            No issues detected with sufficient evidence.
+          </p>
+        )}
+
+        {report.findings.map((finding) => (
+          <FindingCard
+            key={finding.id}
+            finding={finding}
+            developerMode={developerMode}
+            captures={scan.captures}
+            hostname={scan.hostname}
+          />
+        ))}
+
+        {report.hypotheses.length > 0 && (
+          <div className="space-y-3 border-t border-border pt-4">
+            <p className="text-[11px] text-fg-dim">
+              Hypotheses requiring validation
+            </p>
+            {report.hypotheses.map((finding) => (
+              <FindingCard
+                key={finding.id}
+                finding={finding}
+                developerMode={developerMode}
+                captures={scan.captures}
+                hostname={scan.hostname}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
