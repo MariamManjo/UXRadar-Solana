@@ -6,7 +6,7 @@ export function Nav() {
           UXRadar
         </span>
         <span className="text-[11px] uppercase tracking-[0.14em] text-fg-dim">
-          Solana attestation
+          Verifiable reports
         </span>
       </div>
     </header>

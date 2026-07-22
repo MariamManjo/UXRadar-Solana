@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "UXRadar — UX evidence attested on Solana",
+  title: "UXRadar — Detect conversion killers in under 60 seconds",
   description:
-    "Scan a website for conversion and accessibility issues, then attest the report hash on Solana.",
+    "Evidence-based UX, accessibility, and conversion audits for public websites. Optionally attest report hashes on Solana.",
 };
 
 export default function RootLayout({
