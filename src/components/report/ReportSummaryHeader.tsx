@@ -34,6 +34,12 @@ export function ReportSummaryHeader({ scan, report }: ReportSummaryHeaderProps) 
         {" · "}
         {formatTimestamp(scan.completedAt)}
       </p>
+      <a
+        href="#solana-attestation"
+        className="mt-2 inline-block text-[12px] text-accent underline-offset-2 hover:underline"
+      >
+        Attest on Solana ↓
+      </a>
     </header>
   );
 }

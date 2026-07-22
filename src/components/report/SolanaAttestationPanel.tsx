@@ -51,6 +51,7 @@ export function SolanaAttestationPanel({
     "idle" | "attesting" | "verifying" | "error"
   >("idle");
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -88,13 +89,24 @@ export function SolanaAttestationPanel({
     }
   }
 
+  async function copyAttester() {
+    if (!attesterStatus) return;
+    try {
+      await navigator.clipboard.writeText(attesterStatus.attester);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // ignore
+    }
+  }
+
   async function handleAttest() {
     setStatus("attesting");
     setError(null);
     setVerification(null);
 
     try {
-      const result = await requestAttestation(scan, report);
+      const result = await requestAttestation(scan.id);
       setAttestation(result);
       setStatus("idle");
       await refreshStatus();
@@ -130,25 +142,29 @@ export function SolanaAttestationPanel({
     }
   }
 
+  const needsFunding = attesterStatus && !attesterStatus.funded;
+
   return (
     <section
+      id="solana-attestation"
       aria-labelledby="solana-attestation-heading"
-      className="rounded-lg border border-border bg-surface-2/60 px-4 py-4"
+      className="scroll-mt-24 rounded-lg border border-border bg-surface-2/60 px-4 py-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[11px] uppercase tracking-[0.14em] text-fg-dim">
-            Solana
+            Solana · {attesterStatus?.cluster ?? "devnet"}
           </p>
           <h3
             id="solana-attestation-heading"
             className="mt-1 text-sm font-semibold text-fg"
           >
-            Verify audit on-chain
+            Attest this audit on-chain
           </h3>
           <p className="mt-1 max-w-xl text-[12px] leading-relaxed text-fg-dim">
-            Anchor a SHA-256 hash of this report in a Solana memo transaction.
-            Anyone can re-check the signature against the same report digest.
+            Anchors a SHA-256 digest of this report in a Solana Memo transaction.
+            The digest is bound to this scan on the server — not edited in the
+            browser. Full report stays off-chain; explorers show the memo hash.
           </p>
         </div>
 
@@ -156,7 +172,11 @@ export function SolanaAttestationPanel({
           <button
             type="button"
             onClick={handleAttest}
-            disabled={status === "attesting" || status === "verifying"}
+            disabled={
+              status === "attesting" ||
+              status === "verifying" ||
+              Boolean(needsFunding)
+            }
             className="rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-bg transition enabled:hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {status === "attesting" ? "Attesting…" : "Attest on Solana"}
@@ -174,33 +194,57 @@ export function SolanaAttestationPanel({
         </div>
       </div>
 
+      <p className="mt-3 break-all font-mono text-[11px] text-fg-dim">
+        Report hash · {report.reportHash}
+      </p>
+
       {attesterStatus ? (
-        <p className="mt-3 text-[11px] text-fg-dim">
-          Attester {shorten(attesterStatus.attester, 6)} ·{" "}
-          {attesterStatus.balanceSol.toFixed(4)} SOL on {attesterStatus.cluster}
-          {!attesterStatus.funded ? (
-            <>
-              {" · "}
+        <div className="mt-3 space-y-2 text-[11px] text-fg-dim">
+          <p>
+            Attester {shorten(attesterStatus.attester, 6)} ·{" "}
+            {attesterStatus.balanceSol.toFixed(4)} SOL
+            {" · "}
+            <button
+              type="button"
+              onClick={copyAttester}
+              className="text-scan underline-offset-2 hover:underline"
+            >
+              {copied ? "Copied" : "Copy address"}
+            </button>
+            {" · "}
+            <a
+              href={attesterStatus.accountExplorerUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="text-scan underline-offset-2 hover:underline"
+            >
+              Explorer
+            </a>
+          </p>
+          {needsFunding ? (
+            <p className="rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[12px] text-amber-100">
+              Attester needs ~0.001 SOL before demo. Fund{" "}
+              <span className="font-mono">{attesterStatus.attester}</span> via{" "}
               <a
                 href={attesterStatus.faucetUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="text-scan underline-offset-2 hover:underline"
+                className="underline underline-offset-2"
               >
-                Fund via faucet
+                faucet.solana.com
               </a>
-              {" · "}
-              <a
-                href={attesterStatus.accountExplorerUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="text-scan underline-offset-2 hover:underline"
+              , then{" "}
+              <button
+                type="button"
+                onClick={() => void refreshStatus()}
+                className="underline underline-offset-2"
               >
-                View account
-              </a>
-            </>
+                refresh balance
+              </button>
+              .
+            </p>
           ) : null}
-        </p>
+        </div>
       ) : null}
 
       {error ? (
@@ -212,7 +256,7 @@ export function SolanaAttestationPanel({
       {attestation ? (
         <dl className="mt-4 grid gap-2 text-[12px] sm:grid-cols-2">
           <div className="min-w-0">
-            <dt className="text-fg-dim">Report hash</dt>
+            <dt className="text-fg-dim">On-chain hash</dt>
             <dd className="mt-0.5 break-all font-mono text-fg">
               {attestation.reportHash}
             </dd>

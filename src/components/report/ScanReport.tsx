@@ -19,7 +19,7 @@ export function ScanReport({ scan, report }: ScanReportProps) {
       <ReportSummaryHeader scan={scan} report={report} />
       <SolanaAttestationPanel scan={scan} report={report} />
       <ScreenshotGallery captures={scan.captures} hostname={scan.hostname} />
-      <PageFocusSection scan={scan} />
+      <PageFocusSection report={report} />
       <EvidenceReportPanel scan={scan} report={report} />
     </div>
   );

@@ -18,13 +18,16 @@ export function Hero({
   return (
     <section className="flex min-h-[72vh] flex-col justify-center px-5 pt-28 pb-24 lg:px-8">
       <div className="mx-auto w-full max-w-3xl">
-        <h1 className="text-[2.25rem] font-semibold leading-[1.1] tracking-[-0.03em] text-fg sm:text-[3rem]">
-          UX evidence for your website.
+        <p className="text-[12px] font-medium uppercase tracking-[0.16em] text-accent">
+          UXRadar · Solana
+        </p>
+        <h1 className="mt-3 text-[2.25rem] font-semibold leading-[1.1] tracking-[-0.03em] text-fg sm:text-[3rem]">
+          UX evidence you can attest on-chain.
         </h1>
 
-        <p className="mt-5 max-w-md text-[15px] leading-relaxed text-fg-dim">
-          Enter a URL. UXRadar scans it and returns a single evidence-backed
-          report.
+        <p className="mt-5 max-w-lg text-[15px] leading-relaxed text-fg-dim">
+          Scan a public URL for conversion and accessibility issues, then anchor
+          the report hash in a Solana memo transaction on devnet.
         </p>
 
         <div className="mt-14 space-y-4">

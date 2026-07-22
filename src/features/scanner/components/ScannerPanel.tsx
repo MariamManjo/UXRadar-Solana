@@ -3,7 +3,6 @@
 import { useEffect, useRef } from "react";
 import { ScanReport } from "@/components/report/ScanReport";
 import { ScanTimeline } from "./ScanTimeline";
-import { useScanTimeline } from "../hooks/useScanTimeline";
 import { useWebsiteScan } from "../hooks/useWebsiteScan";
 
 type ScannerPanelProps = {
@@ -15,10 +14,6 @@ type ScannerPanelProps = {
 export function ScannerPanel({ url, active, onComplete }: ScannerPanelProps) {
   const { scan, report, error, startScan, isScanning, isComplete } =
     useWebsiteScan();
-  const { stages, activeStageIndex } = useScanTimeline({
-    isRunning: isScanning,
-    isComplete,
-  });
   const startedRef = useRef(false);
 
   useEffect(() => {
@@ -40,10 +35,7 @@ export function ScannerPanel({ url, active, onComplete }: ScannerPanelProps) {
       <div className="mx-auto max-w-[1280px] min-w-0 overflow-x-hidden">
         {isScanning && (
           <div className="mb-12 animate-fade-in">
-            <ScanTimeline
-              stages={stages}
-              activeStageIndex={activeStageIndex}
-            />
+            <ScanTimeline url={url} />
           </div>
         )}
 
