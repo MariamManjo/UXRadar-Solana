@@ -38,6 +38,24 @@ export interface CaptureDiagnostics {
   preScrollHeight: number;
   postScrollHeight: number;
   captureWarnings: string[];
+  /** Optional extended pipeline diagnostics (present on resilient scans). */
+  stages?: Array<{
+    stage: string;
+    viewport?: string;
+    status: string;
+    startedAt: string;
+    endedAt?: string;
+    durationMs?: number;
+    detail?: string;
+    attempt?: number;
+  }>;
+  overlaysDismissed?: string[];
+  frameworkHints?: string[];
+  navigationRecoveries?: number;
+  retries?: number;
+  finalUrl?: string;
+  visualStabilityMs?: number;
+  pageIdentity?: string;
 }
 
 export const EMPTY_PAGE_STRUCTURE: PageStructureAnalysis = {
@@ -54,4 +72,12 @@ export const EMPTY_CAPTURE_DIAGNOSTICS: CaptureDiagnostics = {
   preScrollHeight: 0,
   postScrollHeight: 0,
   captureWarnings: [],
+  stages: [],
+  overlaysDismissed: [],
+  frameworkHints: [],
+  navigationRecoveries: 0,
+  retries: 0,
+  finalUrl: "",
+  visualStabilityMs: 0,
+  pageIdentity: "",
 };

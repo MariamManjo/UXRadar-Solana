@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Cookie Banner Fixture</title>
+    <style>
+      #cookie-banner {
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.55);
+        z-index: 9999;
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+      }
+      #cookie-banner .panel {
+        background: white;
+        padding: 24px;
+        width: 100%;
+        max-width: 480px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Privacy-heavy Marketing Site</h1>
+      <p>Primary content under the consent modal.</p>
+      <button class="btn">Book demo</button>
+    </main>
+    <div id="cookie-banner" role="dialog" aria-modal="true">
+      <div class="panel">
+        <p>We use cookies for analytics and marketing consent.</p>
+        <button id="accept-cookie-banner">Accept all</button>
+      </div>
+    </div>
+    <script>
+      document.getElementById("accept-cookie-banner").addEventListener("click", () => {
+        document.getElementById("cookie-banner").remove();
+      });
+    </script>
+  </body>
+</html>

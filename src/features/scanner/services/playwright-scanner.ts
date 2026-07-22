@@ -1,14 +1,4 @@
-import {
-  chromium,
-  type Browser,
-  type Page,
-  type Request,
-  type Response,
-} from "playwright";
-import { runAccessibilityScan } from "@/core/evidence/accessibility-scanner";
-import { collectDomEvidence } from "@/core/evidence/dom-collector";
-import { preparePageForCapture } from "@/core/capture/prepare";
-import { analyzePageStructure } from "@/core/page-structure/analyzer";
+import { chromium, type Browser } from "playwright";
 import {
   EMPTY_CAPTURE_DIAGNOSTICS,
   EMPTY_PAGE_STRUCTURE,
@@ -16,299 +6,59 @@ import {
 import type {
   AccessibilityScanResult,
   AxeViolationSnapshot,
-  DomElementSnapshot,
 } from "@/core/evidence/types";
-import type { CaptureDiagnostics } from "@/core/page-structure/types";
 import type {
   ComponentMap,
   PageMetadata,
   ScanError,
   ViewportCapture,
-  ViewportName,
   WebsiteScan,
 } from "@/features/scanner/types";
 import { SCAN_VIEWPORTS } from "@/features/scanner/types";
+import { captureViewportIsolated } from "../pipeline/capture-viewport";
+import {
+  createEmptyPipelineDiagnostics,
+  createScanLogger,
+  type PipelineDiagnostics,
+} from "../pipeline/logger";
 import { assertPublicHttpUrl } from "./url-guard";
-
-const MOBILE_USER_AGENT =
-  "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
-
-const NAVIGATION_TIMEOUT_MS = 45_000;
 
 function createScanId(): string {
   return `scan-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function attachErrorListeners(page: Page, errors: ScanError[]): void {
-  page.on("console", (msg) => {
-    if (msg.type() !== "error") return;
-    errors.push({
-      type: "console",
-      message: msg.text(),
-      timestamp: new Date().toISOString(),
-    });
-  });
-
-  page.on("pageerror", (error) => {
-    errors.push({
-      type: "console",
-      message: error.message,
-      timestamp: new Date().toISOString(),
-    });
-  });
-
-  page.on("requestfailed", (request: Request) => {
-    const failure = request.failure();
-    errors.push({
-      type: "network",
-      message: failure?.errorText ?? "Request failed",
-      url: request.url(),
-      timestamp: new Date().toISOString(),
-    });
-  });
-
-  page.on("response", (response: Response) => {
-    if (response.status() < 400) return;
-    errors.push({
-      type: "network",
-      message: `HTTP ${response.status()} ${response.statusText()}`,
-      url: response.url(),
-      timestamp: new Date().toISOString(),
-    });
-  });
-}
-
-async function extractMetadata(
-  page: Page,
-  requestedUrl: string,
-): Promise<PageMetadata> {
-  return page.evaluate((inputUrl) => {
-    const description =
-      document
-        .querySelector('meta[name="description"]')
-        ?.getAttribute("content") ?? null;
-
-    return {
-      title: document.title || "",
-      description,
-      url: inputUrl,
-      finalUrl: window.location.href,
-    };
-  }, requestedUrl);
-}
-
-async function extractComponentMap(page: Page): Promise<ComponentMap> {
-  return page.evaluate(() => {
-    const isVisible = (element: Element): boolean => {
-      const style = window.getComputedStyle(element);
-      if (
-        style.display === "none" ||
-        style.visibility === "hidden" ||
-        style.opacity === "0"
-      ) {
-        return false;
-      }
-      const rect = element.getBoundingClientRect();
-      return rect.width > 0 && rect.height > 0;
-    };
-
-    const headings = Array.from(
-      document.querySelectorAll("h1, h2, h3, h4, h5, h6"),
-    )
-      .filter(isVisible)
-      .map((heading) => ({
-        level: Number.parseInt(heading.tagName.replace("H", ""), 10),
-        text: (heading.textContent ?? "").trim().slice(0, 300),
-      }))
-      .filter((heading) => heading.text.length > 0);
-
-    const buttonCandidates = Array.from(
-      document.querySelectorAll(
-        'button, [role="button"], input[type="submit"], input[type="button"], a[class*="btn"], a[class*="button"]',
-      ),
-    ).filter(isVisible);
-
-    const buttons = buttonCandidates.slice(0, 40).map((element, index) => {
-      const text =
-        (element.textContent ?? "").trim() ||
-        element.getAttribute("aria-label") ||
-        element.getAttribute("value") ||
-        "";
-
-      const href =
-        element instanceof HTMLAnchorElement ? element.href : null;
-
-      const type =
-        element instanceof HTMLInputElement ? element.type : null;
-
-      const tag = element.tagName.toLowerCase();
-      const id = element.id ? `#${element.id}` : "";
-      const classes = Array.from(element.classList).slice(0, 2).join(".");
-      const selector = id
-        ? `${tag}${id}`
-        : classes
-          ? `${tag}.${classes}`
-          : `${tag}[data-uxr-btn="${index}"]`;
-
-      return {
-        text: text.slice(0, 120),
-        type,
-        href,
-        selector,
-      };
-    });
-
-    const navigationLinks = Array.from(
-      document.querySelectorAll("nav a[href]"),
-    )
-      .filter(isVisible)
-      .map((anchor) => ({
-        text: (anchor.textContent ?? "").trim().slice(0, 120),
-        href: anchor.getAttribute("href") ?? "",
-      }))
-      .filter((link) => link.text.length > 0)
-      .slice(0, 50);
-
-    const visibleText = (document.body?.innerText ?? "")
-      .replace(/\s+/g, " ")
-      .trim()
-      .slice(0, 12_000);
-
-    return {
-      headings,
-      buttons,
-      navigationLinks,
-      visibleText,
-    };
-  });
-}
-
-async function captureViewport(
-  browser: Browser,
-  url: string,
-  viewport: ViewportName,
-  width: number,
-  height: number,
-  errors: ScanError[],
-): Promise<{
-  capture: ViewportCapture;
-  metadata?: PageMetadata;
-  html?: string;
-  componentMap?: ComponentMap;
-  domElements?: DomElementSnapshot[];
-  accessibilityScan?: AccessibilityScanResult;
-  pageStructure?: WebsiteScan["pageStructure"];
-  captureDiagnostics?: CaptureDiagnostics;
-}> {
-  const context = await browser.newContext({
-    viewport: { width, height },
-    userAgent: viewport === "mobile" ? MOBILE_USER_AGENT : undefined,
-    deviceScaleFactor: viewport === "mobile" ? 3 : 1,
-    isMobile: viewport === "mobile",
-    hasTouch: viewport === "mobile",
-  });
-
-  const page = await context.newPage();
-  attachErrorListeners(page, errors);
-
-  try {
-    await page.goto(url, {
-      waitUntil: "domcontentloaded",
-      timeout: NAVIGATION_TIMEOUT_MS,
-    });
-
-    await page.waitForTimeout(viewport === "mobile" ? 1200 : 800);
-
-    const captureDiagnostics = await preparePageForCapture(page);
-
-    const imageSize = await page.evaluate(() => {
-      const root = document.documentElement;
-      const body = document.body;
-      return {
-        width: Math.round(root.scrollWidth),
-        height: Math.round(
-          Math.max(root.scrollHeight, body?.scrollHeight ?? 0),
-        ),
-      };
-    });
-
-    const screenshotBuffer = await page.screenshot({
-      type: "png",
-      fullPage: true,
-      animations: "disabled",
-    });
-
-    const capture: ViewportCapture = {
-      viewport,
-      size: { width, height },
-      imageSize,
-      screenshot: `data:image/png;base64,${screenshotBuffer.toString("base64")}`,
-      capturedAt: new Date().toISOString(),
-    };
-
-    const domElements = await collectDomEvidence(page, viewport);
-
-    let accessibilityScan: AccessibilityScanResult | undefined;
-    if (viewport === "desktop" || viewport === "mobile") {
-      accessibilityScan = await runAccessibilityScan(page);
-      if (accessibilityScan.status === "failed" && accessibilityScan.error) {
-        errors.push({
-          type: "navigation",
-          message: `Accessibility scan (${viewport}) failed: ${accessibilityScan.error}`,
-          timestamp: new Date().toISOString(),
-        });
-      }
-    }
-
-    if (viewport === "desktop") {
-      const metadata = await extractMetadata(page, url);
-      const html = await page.content();
-      const componentMap = await extractComponentMap(page);
-      const pageStructure = await analyzePageStructure(page);
-
-      return {
-        capture,
-        metadata,
-        html,
-        componentMap,
-        domElements,
-        accessibilityScan,
-        pageStructure,
-        captureDiagnostics,
-      };
-    }
-
-    return { capture, domElements, accessibilityScan, captureDiagnostics };
-  } catch (error) {
-    const message =
-      error instanceof Error ? error.message : "Viewport capture failed";
-
-    errors.push({
-      type: "navigation",
-      message: `${viewport}: ${message}`,
-      url,
-      timestamp: new Date().toISOString(),
-    });
-
-    throw error;
-  } finally {
-    await context.close();
-  }
-}
-
+/**
+ * Production scan orchestrator.
+ * - Fresh isolated context per viewport
+ * - Continues after recoverable viewport failures
+ * - Only marks the whole scan failed when zero viewports succeed
+ */
 export async function runPlaywrightScan(inputUrl: string): Promise<WebsiteScan> {
   const url = assertPublicHttpUrl(inputUrl);
   const startedAt = new Date().toISOString();
   const id = createScanId();
   const errors: ScanError[] = [];
+  const logger = createScanLogger(id);
 
   let browser: Browser | null = null;
 
   try {
-    browser = await chromium.launch({ headless: true });
+    logger.stage("scan", "started", { url });
+    browser = await chromium.launch({
+      headless: true,
+      args: [
+        "--disable-dev-shm-usage",
+        "--no-sandbox",
+        "--disable-gpu",
+        "--font-render-hinting=none",
+      ],
+    });
+
     const captures: ViewportCapture[] = [];
     const domEvidence: WebsiteScan["domEvidence"] = [];
     const axeViolations: AxeViolationSnapshot[] = [];
+    const viewportDiagnostics: PipelineDiagnostics[] = [];
+
     let accessibilityScan: AccessibilityScanResult = {
       status: "completed",
       violations: [],
@@ -328,10 +78,13 @@ export async function runPlaywrightScan(inputUrl: string): Promise<WebsiteScan> 
       visibleText: "",
     };
     let pageStructure = EMPTY_PAGE_STRUCTURE;
-    let captureDiagnostics = EMPTY_CAPTURE_DIAGNOSTICS;
+    let captureDiagnostics: PipelineDiagnostics =
+      createEmptyPipelineDiagnostics(url);
 
     for (const config of SCAN_VIEWPORTS) {
-      const result = await captureViewport(
+      logger.stage(`viewport_${config.viewport}`, "started");
+
+      const result = await captureViewportIsolated(
         browser,
         url,
         config.viewport,
@@ -340,7 +93,17 @@ export async function runPlaywrightScan(inputUrl: string): Promise<WebsiteScan> 
         errors,
       );
 
+      if (!result.ok) {
+        logger.stage(`viewport_${config.viewport}`, "failed", {
+          detail: result.error,
+        });
+        viewportDiagnostics.push(result.diagnostics);
+        // Continue — other viewports may still succeed.
+        continue;
+      }
+
       captures.push(result.capture);
+      viewportDiagnostics.push(result.diagnostics);
 
       if (result.domElements) {
         domEvidence.push({
@@ -348,6 +111,7 @@ export async function runPlaywrightScan(inputUrl: string): Promise<WebsiteScan> 
           elements: result.domElements,
         });
       }
+
       if (result.accessibilityScan) {
         accessibilityScan = result.accessibilityScan;
         axeViolations.push(...result.accessibilityScan.violations);
@@ -357,11 +121,80 @@ export async function runPlaywrightScan(inputUrl: string): Promise<WebsiteScan> 
       if (result.html) html = result.html;
       if (result.componentMap) componentMap = result.componentMap;
       if (result.pageStructure) pageStructure = result.pageStructure;
-      if (result.captureDiagnostics) captureDiagnostics = result.captureDiagnostics;
+
+      // Prefer desktop diagnostics as the primary summary; merge warnings.
+      if (config.viewport === "desktop") {
+        captureDiagnostics = result.diagnostics;
+      } else {
+        captureDiagnostics.captureWarnings.push(
+          ...result.diagnostics.captureWarnings.map(
+            (warning) => `[${config.viewport}] ${warning}`,
+          ),
+        );
+        captureDiagnostics.overlaysDismissed.push(
+          ...result.diagnostics.overlaysDismissed,
+        );
+        captureDiagnostics.navigationRecoveries +=
+          result.diagnostics.navigationRecoveries;
+        captureDiagnostics.retries += result.diagnostics.retries;
+      }
+
+      logger.stage(`viewport_${config.viewport}`, "completed");
+    }
+
+    if (captures.length === 0) {
+      const reason =
+        errors.find((error) => error.type === "navigation")?.message ??
+        "All viewport captures failed.";
+      logger.stage("scan", "failed", { detail: reason });
+
+      return {
+        id,
+        url,
+        hostname: safeHostname(url),
+        startedAt,
+        completedAt: new Date().toISOString(),
+        metadata,
+        captures: [],
+        html: "",
+        componentMap,
+        errors: dedupeErrors(errors),
+        status: "failed",
+        failureReason: reason,
+        domEvidence: [],
+        accessibilityScan: {
+          status: "failed",
+          error: reason,
+          violations: [],
+        },
+        axeResults: [],
+        pageStructure: EMPTY_PAGE_STRUCTURE,
+        captureDiagnostics: summarizeDiagnostics(
+          captureDiagnostics,
+          viewportDiagnostics,
+          logger,
+        ),
+      };
     }
 
     const hostname = new URL(metadata.finalUrl || url).hostname;
     const mergedAxe = dedupeAxeViolations(axeViolations);
+    const completedDiagnostics = summarizeDiagnostics(
+      captureDiagnostics,
+      viewportDiagnostics,
+      logger,
+    );
+
+    if (captures.length < SCAN_VIEWPORTS.length) {
+      completedDiagnostics.captureWarnings.push(
+        `Partial scan: captured ${captures.length}/${SCAN_VIEWPORTS.length} viewports.`,
+      );
+    }
+
+    logger.stage("scan", "completed", {
+      captures: captures.length,
+      errors: errors.length,
+    });
 
     return {
       id,
@@ -382,17 +215,19 @@ export async function runPlaywrightScan(inputUrl: string): Promise<WebsiteScan> 
       },
       axeResults: mergedAxe,
       pageStructure,
-      captureDiagnostics,
+      captureDiagnostics: completedDiagnostics,
     };
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Website scan failed";
     const failureStack = error instanceof Error ? error.stack : undefined;
 
+    logger.stage("scan", "failed", { detail: message });
+
     if (failureStack) {
       errors.push({
         type: "navigation",
-        message: failureStack,
+        message: failureStack.slice(0, 1000),
         timestamp: new Date().toISOString(),
       });
     }
@@ -432,8 +267,41 @@ export async function runPlaywrightScan(inputUrl: string): Promise<WebsiteScan> 
       captureDiagnostics: EMPTY_CAPTURE_DIAGNOSTICS,
     };
   } finally {
-    if (browser) await browser.close();
+    if (browser) await browser.close().catch(() => undefined);
   }
+}
+
+function summarizeDiagnostics(
+  primary: PipelineDiagnostics,
+  all: PipelineDiagnostics[],
+  logger: ReturnType<typeof createScanLogger>,
+): PipelineDiagnostics {
+  return {
+    ...primary,
+    stages: [...logger.getStages(), ...primary.stages],
+    overlaysDismissed: dedupeStrings(
+      all.flatMap((item) => item.overlaysDismissed),
+    ),
+    frameworkHints: dedupeFrameworkHints(
+      all.flatMap((item) => item.frameworkHints),
+    ),
+    navigationRecoveries: all.reduce(
+      (sum, item) => sum + item.navigationRecoveries,
+      0,
+    ),
+    retries: all.reduce((sum, item) => sum + item.retries, 0),
+    captureWarnings: dedupeStrings(all.flatMap((item) => item.captureWarnings)),
+  };
+}
+
+function dedupeStrings(values: string[]): string[] {
+  return [...new Set(values.filter(Boolean))];
+}
+
+function dedupeFrameworkHints(
+  values: PipelineDiagnostics["frameworkHints"],
+): PipelineDiagnostics["frameworkHints"] {
+  return [...new Set(values)];
 }
 
 function safeHostname(url: string): string {

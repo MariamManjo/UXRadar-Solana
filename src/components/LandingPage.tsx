@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { validateUrl } from "@/lib/validate-url";
 import { ScannerPanel } from "@/features/scanner/components/ScannerPanel";
 import { Footer } from "./Footer";
@@ -16,6 +16,14 @@ export function LandingPage() {
   const [scanKey, setScanKey] = useState(0);
   const scanRef = useRef<HTMLDivElement>(null);
 
+  // Scroll only after #report mounts. Calling scrollIntoView inside the click
+  // handler runs before React commits, so scanRef is still null and the scan
+  // panel stays below the fold (looks like Analyze did nothing).
+  useEffect(() => {
+    if (!hasScanned) return;
+    scanRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [hasScanned, scanKey]);
+
   const handleAnalyze = useCallback(() => {
     const result = validateUrl(url);
 
@@ -29,8 +37,6 @@ export function LandingPage() {
     setScanKey((k) => k + 1);
     setIsScanning(true);
     setScanUrl(result.normalized);
-
-    scanRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [url]);
 
   const handleScanComplete = useCallback(() => {

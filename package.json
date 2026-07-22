@@ -8,6 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
+    "test:live-scan": "UXRADAR_LIVE_SCAN_TESTS=1 vitest run src/features/scanner/pipeline/pipeline.integration.test.ts",
     "check:attester": "node scripts/check-attester.mjs",
     "postinstall": "playwright install chromium"
   },

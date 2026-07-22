@@ -35,12 +35,14 @@ export function assertPublicHttpUrl(input: string): string {
   }
 
   const hostname = parsed.hostname.toLowerCase();
+  const allowLocal = process.env.UXRADAR_ALLOW_LOCAL_SCAN === "1";
 
   if (
-    BLOCKED_HOSTNAMES.has(hostname) ||
-    hostname.endsWith(".local") ||
-    hostname.endsWith(".internal") ||
-    isPrivateIpv4(hostname)
+    !allowLocal &&
+    (BLOCKED_HOSTNAMES.has(hostname) ||
+      hostname.endsWith(".local") ||
+      hostname.endsWith(".internal") ||
+      isPrivateIpv4(hostname))
   ) {
     throw new Error("Scans of local or private network addresses are not allowed.");
   }

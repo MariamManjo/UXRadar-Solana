@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>SPA Hydration Fixture</title>
+    <script>
+      // Simulate delayed React/Next hydration into #__next
+      window.__NEXT_DATA__ = { props: { pageProps: {} } };
+    </script>
+  </head>
+  <body>
+    <div id="__next"></div>
+    <script>
+      setTimeout(() => {
+        const root = document.getElementById("__next");
+        root.innerHTML = `
+          <main>
+            <div class="skeleton shimmer" style="height:40px;width:60%;background:#eee;margin:16px 0"></div>
+            <div class="skeleton" style="height:20px;width:40%;background:#eee"></div>
+          </main>
+        `;
+        setTimeout(() => {
+          root.innerHTML = `
+            <main>
+              <h1>Hydrated SPA Product</h1>
+              <p>Client-rendered content after skeleton.</p>
+              <button>Start free trial</button>
+              <img loading="lazy" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==" width="120" height="60" alt="" />
+            </main>
+          `;
+        }, 400);
+      }, 250);
+    </script>
+  </body>
+</html>
