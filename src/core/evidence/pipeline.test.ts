@@ -91,7 +91,9 @@ describe("buildEvidenceReport", () => {
       }),
     );
 
-    const altFinding = report.findings.find((f) => f.id === "finding-missing-alt");
+    const altFinding = report.findings.find((f) =>
+      f.id.startsWith("finding-missing-alt"),
+    );
     expect(altFinding).toBeDefined();
     expect(altFinding?.visualEvidence[0]?.domSnapshot).toContain("<img");
   });

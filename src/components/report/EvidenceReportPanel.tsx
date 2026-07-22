@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { EvidenceReport } from "@/core/evidence/types";
+import type { EvidenceReport, Finding } from "@/core/evidence/types";
+import { uniqueFindingReactKey } from "@/core/evidence/finding-id";
 import type { WebsiteScan } from "@/features/scanner/types";
 import { DeveloperModeToggle } from "@/components/report/DeveloperModeToggle";
 import { FindingCard } from "@/components/report/FindingCard";
@@ -12,9 +13,21 @@ type EvidenceReportPanelProps = {
   report: EvidenceReport;
 };
 
+function assignUniqueKeys(findings: Finding[], indexOffset = 0): string[] {
+  const usedKeys = new Set<string>();
+  return findings.map((finding, index) =>
+    uniqueFindingReactKey(finding, indexOffset + index, usedKeys),
+  );
+}
+
 export function EvidenceReportPanel({ scan, report }: EvidenceReportPanelProps) {
   const [developerMode, setDeveloperMode] = useState(false);
   const totalFindings = report.findings.length + report.hypotheses.length;
+  const findingKeys = assignUniqueKeys(report.findings);
+  const hypothesisKeys = assignUniqueKeys(
+    report.hypotheses,
+    report.findings.length,
+  );
 
   return (
     <section className="space-y-4">
@@ -44,9 +57,9 @@ export function EvidenceReportPanel({ scan, report }: EvidenceReportPanelProps) 
           </p>
         )}
 
-        {report.findings.map((finding) => (
+        {report.findings.map((finding, index) => (
           <FindingCard
-            key={finding.id}
+            key={findingKeys[index]}
             finding={finding}
             developerMode={developerMode}
             captures={scan.captures}
@@ -59,9 +72,9 @@ export function EvidenceReportPanel({ scan, report }: EvidenceReportPanelProps) 
             <p className="text-[11px] text-fg-dim">
               Hypotheses requiring validation
             </p>
-            {report.hypotheses.map((finding) => (
+            {report.hypotheses.map((finding, index) => (
               <FindingCard
-                key={finding.id}
+                key={hypothesisKeys[index]}
                 finding={finding}
                 developerMode={developerMode}
                 captures={scan.captures}

@@ -1,6 +1,10 @@
 import { getReference, resolveAxeReference } from "@/core/references/registry";
 import type { Evidence, Finding } from "@/core/evidence/types";
 import {
+  buildFindingId,
+  evidenceFingerprint,
+} from "@/core/evidence/finding-id";
+import {
   attachScreenshot,
   createEvidence,
   desktopElements,
@@ -78,8 +82,18 @@ export function runAccessibilityRules(ctx: RuleContext): Finding[] {
   });
 
   if (unlabeled.length > 0) {
-    const target = unlabeled[0];
-    const findingId = "finding-missing-labels";
+    const target = unlabeled[0]!;
+    const findingId = buildFindingId({
+      ruleKey: "finding-missing-labels",
+      viewport: "desktop",
+      selector: target.selector,
+      fingerprint: evidenceFingerprint({
+        boundingBox: target.boundingBox,
+        selector: target.selector,
+        domSnapshot: target.outerHTML,
+      }),
+      occurrence: 0,
+    });
     const ref = getReference("wcag-2.2-3.3.2");
     const visualEvidence = attachScreenshot(
       ctx,
@@ -144,8 +158,18 @@ export function runAccessibilityRules(ctx: RuleContext): Finding[] {
   );
 
   if (missingAlt.length > 0) {
-    const target = missingAlt[0];
-    const findingId = "finding-missing-alt";
+    const target = missingAlt[0]!;
+    const findingId = buildFindingId({
+      ruleKey: "finding-missing-alt",
+      viewport: "desktop",
+      selector: target.selector,
+      fingerprint: evidenceFingerprint({
+        boundingBox: target.boundingBox,
+        selector: target.selector,
+        domSnapshot: target.outerHTML,
+      }),
+      occurrence: 0,
+    });
     const ref = getReference("wcag-2.2-1.1.1");
     const visualEvidence = attachScreenshot(
       ctx,
@@ -185,7 +209,8 @@ export function runAccessibilityRules(ctx: RuleContext): Finding[] {
           value: "alt attribute missing",
         },
         evidence: {
-          whatSupports: "HTML attribute inspection and screenshot of the image element.",
+          whatSupports:
+            "HTML attribute inspection and screenshot of the image element.",
           whyDetected: "The image tag has no alt attribute in the captured DOM.",
           visualReference:
             "Highlighted image region in the desktop screenshot.",
@@ -201,9 +226,29 @@ export function runAccessibilityRules(ctx: RuleContext): Finding[] {
   }
 
   for (const violation of ctx.axeViolations.slice(0, 12)) {
-    for (let nodeIndex = 0; nodeIndex < Math.min(violation.nodes.length, 2); nodeIndex++) {
-      const findingId = `finding-axe-${violation.id}-${nodeIndex}`;
-      const visualEvidence = buildAxeEvidence(ctx, findingId, violation, nodeIndex);
+    for (
+      let nodeIndex = 0;
+      nodeIndex < Math.min(violation.nodes.length, 2);
+      nodeIndex += 1
+    ) {
+      const node = violation.nodes[nodeIndex]!;
+      const targetPath = node.target.join(">");
+      const findingId = buildFindingId({
+        ruleKey: `finding-axe-${violation.id}`,
+        viewport: "desktop",
+        selector: targetPath,
+        fingerprint: evidenceFingerprint({
+          targetPath,
+          domSnapshot: node.html,
+        }),
+        occurrence: nodeIndex,
+      });
+      const visualEvidence = buildAxeEvidence(
+        ctx,
+        findingId,
+        violation,
+        nodeIndex,
+      );
       if (!visualEvidence || !visualEvidence.boundingBox) continue;
 
       findings.push(
@@ -248,15 +293,29 @@ export function runMobileAccessibilityRules(ctx: RuleContext): Finding[] {
   const findings: Finding[] = [];
   const targets = mobileElements(ctx).filter((el) => {
     const tag = el.outerHTML.split(" ")[0]?.replace("<", "").toLowerCase();
-    return tag === "button" || tag === "a" || el.outerHTML.includes('role="button"');
+    return (
+      tag === "button" ||
+      tag === "a" ||
+      el.outerHTML.includes('role="button"')
+    );
   });
 
   const small = targets.filter(
     (el) => el.boundingBox.height < 44 || el.boundingBox.width < 44,
   );
 
-  for (const target of small.slice(0, 3)) {
-    const findingId = `finding-small-tap-target-${target.selector}`;
+  small.slice(0, 3).forEach((target, occurrence) => {
+    const findingId = buildFindingId({
+      ruleKey: "finding-small-tap-target",
+      viewport: "mobile",
+      selector: target.selector,
+      fingerprint: evidenceFingerprint({
+        boundingBox: target.boundingBox,
+        selector: target.selector,
+        domSnapshot: target.outerHTML,
+      }),
+      occurrence,
+    });
     const ref = getReference("apple-hig-targets");
     const visualEvidence = attachScreenshot(
       ctx,
@@ -304,8 +363,7 @@ export function runMobileAccessibilityRules(ctx: RuleContext): Finding[] {
             "Computed bounding box and mobile screenshot crop of the control.",
           whyDetected:
             "Width or height is below the 44px recommended minimum touch target.",
-          visualReference:
-            "Highlighted control in the mobile screenshot.",
+          visualReference: "Highlighted control in the mobile screenshot.",
         },
         recommendation: "Increase touch targets to at least 44×44 CSS pixels.",
         businessImpact:
@@ -314,7 +372,7 @@ export function runMobileAccessibilityRules(ctx: RuleContext): Finding[] {
         limitation: "Measured at mobile viewport (390px) only.",
       }),
     );
-  }
+  });
 
   return findings;
 }

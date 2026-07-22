@@ -1,5 +1,9 @@
 import type { Finding } from "@/core/evidence/types";
 import {
+  buildFindingId,
+  evidenceFingerprint,
+} from "@/core/evidence/finding-id";
+import {
   attachScreenshot,
   createEvidence,
   desktopElements,
@@ -28,7 +32,20 @@ export function runQualityRules(ctx: RuleContext): Finding[] {
   });
 
   for (const target of smallText.slice(0, 2)) {
-    const findingId = `finding-small-text-${target.selector}`;
+    const occurrence = findings.filter((finding) =>
+      finding.id.startsWith("finding-small-text"),
+    ).length;
+    const findingId = buildFindingId({
+      ruleKey: "finding-small-text",
+      viewport: "desktop",
+      selector: target.selector,
+      fingerprint: evidenceFingerprint({
+        boundingBox: target.boundingBox,
+        selector: target.selector,
+        domSnapshot: target.outerHTML,
+      }),
+      occurrence,
+    });
     const fontSize = target.computedStyles?.fontSize ?? "unknown";
     const visualEvidence = attachScreenshot(
       ctx,

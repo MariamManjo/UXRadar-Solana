@@ -14,19 +14,31 @@ const RUN_LIVE = process.env.UXRADAR_LIVE_SCAN_TESTS === "1";
 describe("scanner pipeline fixtures", () => {
   let server: FixtureServer;
   let browser: Browser;
+  let browserAvailable = false;
 
   beforeAll(async () => {
     server = await startFixtureServer();
-    browser = await chromium.launch({ headless: true });
+    try {
+      browser = await chromium.launch({ headless: true });
+      browserAvailable = true;
+    } catch (error) {
+      console.warn(
+        "[pipeline.integration] Chromium unavailable — skipping browser fixtures:",
+        error instanceof Error ? error.message : error,
+      );
+    }
   }, 60_000);
 
   afterAll(async () => {
     delete process.env.UXRADAR_ALLOW_LOCAL_SCAN;
-    await browser?.close();
+    if (browserAvailable) await browser?.close();
     await server?.close();
   });
 
-  it("stabilizes a static landing and resets scroll before capture", async () => {
+  it("stabilizes a static landing and resets scroll before capture", async ({
+    skip,
+  }) => {
+    if (!browserAvailable) skip();
     const context = await browser.newContext({
       viewport: { width: 1280, height: 720 },
     });
@@ -42,7 +54,10 @@ describe("scanner pipeline fixtures", () => {
     await context.close();
   }, 60_000);
 
-  it("waits for SPA hydration and detects Next/React hints", async () => {
+  it("waits for SPA hydration and detects Next/React hints", async ({
+    skip,
+  }) => {
+    if (!browserAvailable) skip();
     const context = await browser.newContext({
       viewport: { width: 1280, height: 720 },
     });
@@ -61,7 +76,10 @@ describe("scanner pipeline fixtures", () => {
     await context.close();
   }, 60_000);
 
-  it("dismisses cookie banners before evidence collection", async () => {
+  it("dismisses cookie banners before evidence collection", async ({
+    skip,
+  }) => {
+    if (!browserAvailable) skip();
     const context = await browser.newContext({
       viewport: { width: 1280, height: 720 },
     });
@@ -77,7 +95,8 @@ describe("scanner pipeline fixtures", () => {
     await context.close();
   }, 60_000);
 
-  it("follows redirects and captures the final page", async () => {
+  it("follows redirects and captures the final page", async ({ skip }) => {
+    if (!browserAvailable) skip();
     const context = await browser.newContext({
       viewport: { width: 1280, height: 720 },
     });
@@ -95,7 +114,10 @@ describe("scanner pipeline fixtures", () => {
     await context.close();
   }, 60_000);
 
-  it("isolates viewport failures without aborting sibling captures", async () => {
+  it("isolates viewport failures without aborting sibling captures", async ({
+    skip,
+  }) => {
+    if (!browserAvailable) skip();
     const desktop = await captureViewportIsolated(
       browser,
       `${server.baseUrl}/static`,
@@ -124,14 +146,17 @@ describe("scanner pipeline fixtures", () => {
     }
   }, 90_000);
 
-  it("runPlaywrightScan returns a completed report for fixture sites", async () => {
+  it("runPlaywrightScan returns a completed report for fixture sites", async ({
+    skip,
+  }) => {
+    if (!browserAvailable) skip();
     process.env.UXRADAR_ALLOW_LOCAL_SCAN = "1";
     const scan = await runPlaywrightScan(`${server.baseUrl}/cookies`);
     expect(scan.status).toBe("completed");
     expect(scan.captures.length).toBeGreaterThanOrEqual(1);
-    expect(scan.captureDiagnostics.overlaysDismissed?.length ?? 0).toBeGreaterThan(
-      0,
-    );
+    expect(
+      scan.captureDiagnostics.overlaysDismissed?.length ?? 0,
+    ).toBeGreaterThan(0);
   }, 120_000);
 });
 

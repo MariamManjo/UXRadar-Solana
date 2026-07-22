@@ -11,12 +11,15 @@ describe("rule registry", () => {
   });
 
   it("resolves dynamic finding ids", () => {
-    expect(getRuleByFindingId("finding-axe-color-contrast-0")?.id).toBe(
+    expect(getRuleByFindingId("finding-axe-color-contrast__desktop__n0")?.id).toBe(
       "accessibility.axe-violation",
     );
-    expect(getRuleByFindingId("finding-small-tap-target-a.cta")?.category).toBe(
-      "mobile",
-    );
+    expect(
+      getRuleByFindingId("finding-small-tap-target__mobile__button__n0")?.category,
+    ).toBe("mobile");
+    expect(
+      getRuleByFindingId("finding-missing-alt__desktop__img.hero__n0")?.id,
+    ).toBe("accessibility.missing-alt");
   });
 
   it("includes confidence ranges on every rule", () => {

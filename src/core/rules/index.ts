@@ -1,4 +1,5 @@
 import type { Finding } from "@/core/evidence/types";
+import { ensureUniqueFindingIds } from "@/core/evidence/finding-id";
 import {
   filterFindingsWithEvidence,
   type RuleContext,
@@ -14,5 +15,7 @@ export {
 } from "./registry";
 
 export function runEvidenceRules(ctx: RuleContext): Finding[] {
-  return filterFindingsWithEvidence(runRegisteredRules(ctx));
+  return ensureUniqueFindingIds(
+    filterFindingsWithEvidence(runRegisteredRules(ctx)),
+  );
 }

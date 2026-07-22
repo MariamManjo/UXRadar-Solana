@@ -216,11 +216,16 @@ export function getRuleByFindingId(findingId: string): RuleDefinition | undefine
     (rule) =>
       findingId === rule.findingId ||
       findingId.startsWith(`${rule.findingId}-`) ||
+      findingId.startsWith(`${rule.findingId}__`) ||
       (rule.findingId === "finding-axe" && findingId.startsWith("finding-axe-")) ||
       (rule.findingId === "finding-small-text" &&
-        findingId.startsWith("finding-small-text-")) ||
+        findingId.startsWith("finding-small-text")) ||
       (rule.findingId === "finding-small-tap-target" &&
-        findingId.startsWith("finding-small-tap-target-")),
+        findingId.startsWith("finding-small-tap-target")) ||
+      (rule.findingId === "finding-missing-alt" &&
+        findingId.startsWith("finding-missing-alt")) ||
+      (rule.findingId === "finding-missing-labels" &&
+        findingId.startsWith("finding-missing-labels")),
   );
 }
 

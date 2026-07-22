@@ -49,9 +49,7 @@ export function buildNarrativeContext(finding: Finding): NarrativeContext {
     elementLabel = rawLabel.replace(/\.\s*see highlighted.*/i, "").trim();
   }
 
-  const axeRuleId = finding.id.startsWith("finding-axe-")
-    ? finding.id.replace(/^finding-axe-/, "").replace(/-\d+$/, "")
-    : null;
+  const axeRuleId = extractAxeRuleId(finding);
 
   return {
     elementLabel,
@@ -63,4 +61,27 @@ export function buildNarrativeContext(finding: Finding): NarrativeContext {
     tapHeight: primary?.boundingBox?.height ?? null,
     axeRuleId,
   };
+}
+
+/** Resolve axe rule id from measurement (preferred) or finding id (legacy/new). */
+export function extractAxeRuleId(finding: Finding): string | null {
+  if (!finding.id.startsWith("finding-axe-")) {
+    return null;
+  }
+
+  const measured = finding.measurement?.value;
+  // Prefer axe rule ids stored as measurement strings (not numeric counts).
+  if (
+    typeof measured === "string" &&
+    measured.trim() &&
+    !/^\d+(\.\d+)?$/.test(measured.trim())
+  ) {
+    return measured.trim();
+  }
+
+  const rest = finding.id.slice("finding-axe-".length);
+  // New format: finding-axe-{rule}__viewport__selector__fp__n0
+  const fromSegments = rest.split("__")[0] ?? rest;
+  // Legacy format: finding-axe-color-contrast-0
+  return fromSegments.replace(/-n?\d+$/, "") || fromSegments;
 }

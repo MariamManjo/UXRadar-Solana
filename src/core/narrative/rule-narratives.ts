@@ -6,7 +6,7 @@ type NarrativeBuilder = (ctx: NarrativeContext) => FindingNarrative;
 
 const RULE_NARRATIVES: Array<{ match: (id: string) => boolean; build: NarrativeBuilder }> = [
   {
-    match: (id) => id === "finding-missing-labels",
+    match: (id) => id.startsWith("finding-missing-labels"),
     build: (ctx) => ({
       title: "A form field has no clear label",
       problem: `People cannot tell what to enter in ${ctx.elementLabel ? quoteLabel(ctx.elementLabel) : "this field"} at a glance.`,
@@ -20,7 +20,7 @@ const RULE_NARRATIVES: Array<{ match: (id: string) => boolean; build: NarrativeB
     }),
   },
   {
-    match: (id) => id === "finding-missing-alt",
+    match: (id) => id.startsWith("finding-missing-alt"),
     build: () => ({
       title: "An image carries meaning without a text equivalent",
       problem:
